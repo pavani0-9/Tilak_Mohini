@@ -20,6 +20,8 @@ export const WishesGuestbook: React.FC = () => {
   const [selectedTag, setSelectedTag] = useState('🪷 Mangalashasanam');
   const [submitted, setSubmitted] = useState(false);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     try {
@@ -37,26 +39,54 @@ export const WishesGuestbook: React.FC = () => {
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!name.trim() || !message.trim()) return;
+    if (!name.trim() || !message.trim() || isSubmitting) return;
 
-    const newBlessing: Blessing = {
-      id: `blessing-${Date.now()}`,
+    setIsSubmitting(true);
+    setSubmitError('');
+    const body = new URLSearchParams({
+      'form-name': 'blessing',
       name: name.trim(),
       relationOrCity: relationOrCity.trim() || 'Well-wisher',
-      message: message.trim(),
       tag: selectedTag,
-      timestamp: 'Just now',
-      likes: 1
-    };
+      message: message.trim(),
+      'bot-field': ''
+    });
 
-    setBlessings(prev => [newBlessing, ...prev]);
-    setName('');
-    setRelationOrCity('');
-    setMessage('');
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 4000);
+    try {
+      const response = await fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
+
+      if (!response.ok) {
+        throw new Error(`Netlify rejected the blessing with status ${response.status}.`);
+      }
+
+      const newBlessing: Blessing = {
+        id: `blessing-${Date.now()}`,
+        name: name.trim(),
+        relationOrCity: relationOrCity.trim() || 'Well-wisher',
+        message: message.trim(),
+        tag: selectedTag,
+        timestamp: 'Just now',
+        likes: 1
+      };
+
+      setBlessings(prev => [newBlessing, ...prev]);
+      setName('');
+      setRelationOrCity('');
+      setMessage('');
+      setSubmitted(true);
+      setTimeout(() => setSubmitted(false), 4000);
+    } catch (error) {
+      console.error('Blessing submission failed.', error);
+      setSubmitError('We could not submit your blessing. Please check your connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const tagOptions = [
@@ -90,23 +120,33 @@ export const WishesGuestbook: React.FC = () => {
               <span>Write a Blessing</span>
             </h3>
             <p className="text-xs text-[#735F4C] mb-6">
-              Leave a loving note, sacred sloka, or congratulatory message for the groom and bride.
+              Leave a loving note, sacred sloka, or congratulatory message. Your blessing will be sent privately to the couple.
             </p>
 
             {submitted && (
               <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Thank you! Your heartfelt blessing has been shared on the wall.</span>
+                <span>Thank you! Your heartfelt blessing has been sent to the couple.</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+              name="blessing"
+              method="POST"
+              data-netlify="true"
+              netlify-honeypot="bot-field"
+              onSubmit={handleSubmit}
+              className="space-y-4"
+            >
+              <input type="hidden" name="form-name" value="blessing" />
+              <input type="hidden" name="bot-field" value="" />
               <div>
                 <label className="block text-xs font-royal font-semibold uppercase tracking-wider text-[#4A3B2C] mb-1.5">
                   Your Full Name *
                 </label>
                 <input
                   type="text"
+                  name="name"
                   required
                   placeholder="e.g. Ramesh Kumar"
                   value={name}
@@ -121,6 +161,7 @@ export const WishesGuestbook: React.FC = () => {
                 </label>
                 <input
                   type="text"
+                  name="relationOrCity"
                   placeholder="e.g. Groom's Cousin, Dallas / Friend, Hyderabad"
                   value={relationOrCity}
                   onChange={e => setRelationOrCity(e.target.value)}
@@ -155,6 +196,7 @@ export const WishesGuestbook: React.FC = () => {
                   Your Blessing Message *
                 </label>
                 <textarea
+                  name="message"
                   required
                   rows={4}
                   placeholder="May God bless Tilak & Mohini with eternal love, harmony, good health, and joyful moments together..."
@@ -164,12 +206,19 @@ export const WishesGuestbook: React.FC = () => {
                 ></textarea>
               </div>
 
+              {submitError && (
+                <p role="alert" className="text-sm text-red-700">
+                  {submitError}
+                </p>
+              )}
+
               <button
                 type="submit"
-                className="w-full py-3 bg-[#8B1E28] hover:bg-[#73151E] text-[#FFF8E7] font-royal font-semibold text-xs tracking-widest uppercase rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 active:scale-95"
+                disabled={isSubmitting}
+                className="w-full py-3 bg-[#8B1E28] hover:bg-[#73151E] disabled:opacity-60 disabled:cursor-not-allowed text-[#FFF8E7] font-royal font-semibold text-xs tracking-widest uppercase rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 active:scale-95"
               >
                 <Send className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>Post Blessing on Wall</span>
+                <span>{isSubmitting ? 'Submitting...' : 'Send Private Blessing'}</span>
               </button>
             </form>
           </div>
