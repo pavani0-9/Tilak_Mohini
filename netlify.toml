@@ -1,0 +1,7 @@
+# The wedding site lives in the Tilak_Mohini/ subfolder (it has its own
+# package.json, index.html and Vite config), so build from there.
+[build]
+  base = "Tilak_Mohini"
+  command = "npm run build"
+  # Relative to the base directory -> Tilak_Mohini/dist
+  publish = "dist"
