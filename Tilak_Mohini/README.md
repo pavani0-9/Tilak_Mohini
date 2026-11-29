@@ -89,6 +89,6 @@ This generates the optimized production bundle inside the `dist/` directory.
 
 You can deploy this project to any hosting service:
 - **Vercel**: Import your repository or run `npx vercel`
-- **GitHub Pages**: Run `npm run build` and publish the `dist/` folder
+- **GitHub Pages**: In repository Settings > Pages, set the source to **GitHub Actions**. The workflow builds this app and publishes `dist/` whenever you push to `main`.
 - **Netlify**: Drag and drop the `dist/` folder or link your GitHub repo
 - **Cloud Run / Firebase Hosting**: Use standard Vite static hosting
