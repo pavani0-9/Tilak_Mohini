@@ -20,6 +20,8 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   if (!isOpen) return null;
 
@@ -34,22 +36,43 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!formData.fullName.trim() || !formData.emailOrPhone.trim()) return;
+    if (!formData.fullName.trim() || !formData.emailOrPhone.trim() || isSubmitting) return;
 
-    // Save to localStorage
+    setIsSubmitting(true);
+    setSubmitError('');
+    const body = new URLSearchParams({
+      'form-name': 'rsvp',
+      fullName: formData.fullName.trim(),
+      emailOrPhone: formData.emailOrPhone.trim(),
+      guestCount: String(formData.guestCount),
+      attendingEvents: formData.attendingEvents.join(', '),
+      dietaryPreference: formData.dietaryPreference,
+      specialNote: formData.specialNote.trim(),
+      'bot-field': ''
+    });
+
     try {
-      const existing = JSON.parse(localStorage.getItem('Tilak_Mohini_rsvps') || '[]');
-      existing.push({ ...formData, submittedAt: new Date().toISOString() });
-      localStorage.setItem('Tilak_Mohini_rsvps', JSON.stringify(existing));
-    } catch (err) {
-      // ignore
-    }
+      const response = await fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
 
-    setSubmitted(true);
-    if (onSuccessCelebrate) {
-      onSuccessCelebrate();
+      if (!response.ok) {
+        throw new Error(`Netlify rejected the RSVP with status ${response.status}.`);
+      }
+
+      setSubmitted(true);
+      if (onSuccessCelebrate) {
+        onSuccessCelebrate();
+      }
+    } catch (error) {
+      console.error('RSVP submission failed.', error);
+      setSubmitError('We could not submit your RSVP. Please check your connection and try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -98,7 +121,16 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4 text-left max-h-[75vh] overflow-y-auto">
+          <form
+            name="rsvp"
+            method="POST"
+            data-netlify="true"
+            netlify-honeypot="bot-field"
+            onSubmit={handleSubmit}
+            className="p-6 space-y-4 text-left max-h-[75vh] overflow-y-auto"
+          >
+            <input type="hidden" name="form-name" value="rsvp" />
+            <input type="hidden" name="bot-field" value="" />
             <p className="text-xs text-[#735F4C]">
               Kindly confirm your presence by 12th December 2026 to help us arrange pleasant hospitality and banquets for you and your family.
             </p>
@@ -109,6 +141,7 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
               </label>
               <input
                 type="text"
+                name="fullName"
                 required
                 placeholder="e.g. Smt. &amp; Sri Dr. V. Murthy"
                 value={formData.fullName}
@@ -124,6 +157,7 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
                 </label>
                 <input
                   type="text"
+                  name="emailOrPhone"
                   required
                   placeholder="+91 7702749414"
                   value={formData.emailOrPhone}
@@ -137,6 +171,7 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
                   Number of Attendees
                 </label>
                 <select
+                  name="guestCount"
                   value={formData.guestCount}
                   onChange={e => setFormData({ ...formData, guestCount: Number(e.target.value) })}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#8B1E28]/40 focus:border-[#8B1E28]"
@@ -162,6 +197,8 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
                   >
                     <input
                       type="checkbox"
+                      name="attendingEvents"
+                      value={evt.id}
                       checked={formData.attendingEvents.includes(evt.id)}
                       onChange={() => handleCheckboxChange(evt.id)}
                       className="w-4 h-4 text-[#8B1E28] rounded border-stone-300 focus:ring-[#8B1E28]"
@@ -180,6 +217,7 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
                 Dietary &amp; Feast Preference
               </label>
               <select
+                name="dietaryPreference"
                 value={formData.dietaryPreference}
                 onChange={e => setFormData({ ...formData, dietaryPreference: e.target.value })}
                 className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#8B1E28]/40 focus:border-[#8B1E28]"
@@ -196,6 +234,7 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
                 Special Requests / Hotel Accommodation Assistance
               </label>
               <textarea
+                name="specialNote"
                 rows={2}
                 placeholder="Let us know if you require airport pickup, hotel stay coordination, or special assistance..."
                 value={formData.specialNote}
@@ -205,12 +244,18 @@ export const RSVPModal: React.FC<RSVPModalProps> = ({ isOpen, onClose, onSuccess
             </div>
 
             <div className="pt-2">
+              {submitError && (
+                <p role="alert" className="mb-3 text-sm text-red-700">
+                  {submitError}
+                </p>
+              )}
               <button
                 type="submit"
-                className="w-full py-3 bg-gradient-to-r from-[#8B1E28] to-[#6E121B] hover:from-[#A0232E] hover:to-[#821722] text-[#FFF8E7] font-royal font-bold text-xs tracking-widest uppercase rounded-lg shadow-md border border-[#D4AF37]/50 transition-all active:scale-95 flex items-center justify-center gap-2"
+                disabled={isSubmitting}
+                className="w-full py-3 bg-gradient-to-r from-[#8B1E28] to-[#6E121B] hover:from-[#A0232E] hover:to-[#821722] disabled:opacity-60 disabled:cursor-not-allowed text-[#FFF8E7] font-royal font-bold text-xs tracking-widest uppercase rounded-lg shadow-md border border-[#D4AF37]/50 transition-all active:scale-95 flex items-center justify-center gap-2"
               >
                 <Send className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>Confirm Attendance (RSVP)</span>
+                <span>{isSubmitting ? 'Submitting...' : 'Confirm Attendance (RSVP)'}</span>
               </button>
             </div>
           </form>

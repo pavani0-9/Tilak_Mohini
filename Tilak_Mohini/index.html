@@ -14,6 +14,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;800&family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   </head>
   <body class="bg-[#FFFDF9] text-[#2C2117] antialiased selection:bg-[#B33939] selection:text-white">
+    <form name="rsvp" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="text" name="fullName" />
+      <input type="text" name="emailOrPhone" />
+      <input type="text" name="guestCount" />
+      <input type="text" name="attendingEvents" />
+      <input type="text" name="dietaryPreference" />
+      <textarea name="specialNote"></textarea>
+      <input type="text" name="bot-field" />
+    </form>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
