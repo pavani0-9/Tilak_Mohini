@@ -90,5 +90,5 @@ This generates the optimized production bundle inside the `dist/` directory.
 You can deploy this project to any hosting service:
 - **Vercel**: Import your repository or run `npx vercel`
 - **GitHub Pages**: In repository Settings > Pages, set the source to **GitHub Actions**. The workflow builds this app and publishes `dist/` whenever you push to `main`.
-- **Netlify**: Link your GitHub repo, enable form detection under **Forms**, then redeploy. RSVP and private blessing submissions appear under **Forms → Submissions** in your Netlify site dashboard.
+- **Netlify**: Connect this repository and deploy using the root `netlify.toml`. RSVP submissions appear under **Forms → Submissions**; new public blessings are stored in Netlify Blobs and displayed on the wall.
 - **Cloud Run / Firebase Hosting**: Use standard Vite static hosting

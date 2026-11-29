@@ -1,18 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Heart, Send, Sparkles, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { Blessing } from '../types';
 import { INITIAL_BLESSINGS } from '../data/weddingData';
 
+const isBlessing = (value: unknown): value is Blessing => {
+  if (!value || typeof value !== 'object') return false;
+  const blessing = value as Record<string, unknown>;
+  return (
+    typeof blessing.id === 'string' &&
+    typeof blessing.name === 'string' &&
+    typeof blessing.relationOrCity === 'string' &&
+    typeof blessing.message === 'string' &&
+    typeof blessing.tag === 'string' &&
+    typeof blessing.timestamp === 'string' &&
+    typeof blessing.likes === 'number'
+  );
+};
+
 export const WishesGuestbook: React.FC = () => {
-  const [blessings, setBlessings] = useState<Blessing[]>(() => {
-    try {
-      const saved = localStorage.getItem('tilak_mohini_blessings');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      // ignore
-    }
-    return INITIAL_BLESSINGS;
-  });
+  const [blessings, setBlessings] = useState<Blessing[]>(INITIAL_BLESSINGS);
+  const [isLoadingBlessings, setIsLoadingBlessings] = useState(true);
+  const [feedError, setFeedError] = useState('');
 
   const [name, setName] = useState('');
   const [relationOrCity, setRelationOrCity] = useState('');
@@ -24,12 +32,39 @@ export const WishesGuestbook: React.FC = () => {
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
-    try {
-      localStorage.setItem('tilak_mohini_blessings', JSON.stringify(blessings));
-    } catch (e) {
-      // ignore
-    }
-  }, [blessings]);
+    let active = true;
+
+    const loadBlessings = async () => {
+      try {
+        const response = await fetch('/.netlify/functions/blessings');
+        if (!response.ok) {
+          throw new Error(`Could not load blessings: ${response.status}`);
+        }
+
+        const data: unknown = await response.json();
+        if (!Array.isArray(data) || !data.every(isBlessing)) {
+          throw new Error('The blessings response had an invalid format.');
+        }
+
+        if (active) {
+          setBlessings([...data, ...INITIAL_BLESSINGS]);
+          setFeedError('');
+        }
+      } catch (error) {
+        console.error('Loading blessings failed.', error);
+        if (active) {
+          setFeedError('Shared blessings could not be loaded. Please refresh the page to try again.');
+        }
+      } finally {
+        if (active) setIsLoadingBlessings(false);
+      }
+    };
+
+    void loadBlessings();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLike = (id: string) => {
     if (likedIds[id]) return; // already liked
@@ -45,37 +80,30 @@ export const WishesGuestbook: React.FC = () => {
 
     setIsSubmitting(true);
     setSubmitError('');
-    const body = new URLSearchParams({
-      'form-name': 'blessing',
+    const newBlessing = {
       name: name.trim(),
       relationOrCity: relationOrCity.trim() || 'Well-wisher',
       tag: selectedTag,
-      message: message.trim(),
-      'bot-field': ''
-    });
+      message: message.trim()
+    };
 
     try {
-      const response = await fetch('/', {
+      const response = await fetch('/.netlify/functions/blessings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString()
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newBlessing)
       });
 
       if (!response.ok) {
-        throw new Error(`Netlify rejected the blessing with status ${response.status}.`);
+        throw new Error(`Blessing submission failed: ${response.status}`);
       }
 
-      const newBlessing: Blessing = {
-        id: `blessing-${Date.now()}`,
-        name: name.trim(),
-        relationOrCity: relationOrCity.trim() || 'Well-wisher',
-        message: message.trim(),
-        tag: selectedTag,
-        timestamp: 'Just now',
-        likes: 1
-      };
+      const saved: unknown = await response.json();
+      if (!isBlessing(saved)) {
+        throw new Error('The saved blessing response had an invalid format.');
+      }
 
-      setBlessings(prev => [newBlessing, ...prev]);
+      setBlessings(prev => [saved, ...prev]);
       setName('');
       setRelationOrCity('');
       setMessage('');
@@ -108,7 +136,7 @@ export const WishesGuestbook: React.FC = () => {
             Wishes &amp; Blessings Wall
           </h2>
           <p className="text-sm text-[#665342] leading-relaxed">
-            Your heartfelt prayers and warm words are the greatest gifts for Tilak &amp; Mohini as they begin their sacred married life.
+            Your heartfelt prayers and warm words are the greatest gifts for Tilak &amp; Mohini as they begin their sacred married life. New blessings appear publicly on the wall.
           </p>
         </div>
 
@@ -120,26 +148,20 @@ export const WishesGuestbook: React.FC = () => {
               <span>Write a Blessing</span>
             </h3>
             <p className="text-xs text-[#735F4C] mb-6">
-              Leave a loving note, sacred sloka, or congratulatory message. Your blessing will be sent privately to the couple.
+              Leave a loving note, sacred sloka, or congratulatory message. Your blessing will appear on the public wall.
             </p>
 
             {submitted && (
               <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Thank you! Your heartfelt blessing has been sent to the couple.</span>
+                <span>Thank you! Your heartfelt blessing has been posted on the wall.</span>
               </div>
             )}
 
             <form
-              name="blessing"
-              method="POST"
-              data-netlify="true"
-              netlify-honeypot="bot-field"
               onSubmit={handleSubmit}
               className="space-y-4"
             >
-              <input type="hidden" name="form-name" value="blessing" />
-              <input type="hidden" name="bot-field" value="" />
               <div>
                 <label className="block text-xs font-royal font-semibold uppercase tracking-wider text-[#4A3B2C] mb-1.5">
                   Your Full Name *
@@ -225,6 +247,16 @@ export const WishesGuestbook: React.FC = () => {
 
           {/* Blessings Feed on Right (7 cols) */}
           <div className="lg:col-span-7 space-y-4 max-h-[620px] overflow-y-auto pr-2">
+            {isLoadingBlessings && (
+              <p role="status" className="text-sm text-[#735F4C]">
+                Loading blessings...
+              </p>
+            )}
+            {feedError && (
+              <p role="alert" className="text-sm text-red-700">
+                {feedError}
+              </p>
+            )}
             {blessings.map(b => (
               <div
                 key={b.id}
